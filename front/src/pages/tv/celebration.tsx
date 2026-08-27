@@ -18,10 +18,10 @@ export function Celebration({ sale, unit, kind, seconds, musicOn, onDone }: Prop
 
   const ordinal = sale.seller.rank ? `${sale.seller.rank}º Lugar` : 'Nova venda'
   return (
-    <motion.div className="absolute inset-0 z-40 flex flex-col items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+    <motion.div className="absolute inset-0 z-40 flex flex-col items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}
       style={{ background: 'radial-gradient(900px 500px at 50% 45%, rgba(34,230,200,0.10), rgba(0,0,0,0.78) 70%)' }}>
       {musicOn && sale.seller.youtubeUrl && (
-        <motion.div initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="absolute top-8 right-10 panel px-5 py-3 text-[1.35vw] flex items-center gap-3">
+        <motion.div initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="absolute top-[6vw] right-10 panel px-5 py-3 text-[1.35vw] flex items-center gap-3">
           <Music className="text-[var(--neon)]" /> Música do vendedor toca!
         </motion.div>
       )}

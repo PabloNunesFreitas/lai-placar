@@ -81,7 +81,7 @@ export default function TvPage() {
       <div id={YT_ID} className="absolute -left-[9999px] top-0" />
 
       {/* Header */}
-      <header className="relative z-10 flex items-center gap-[1vw] px-[1.5vw] pt-[1vw]">
+      <header className="relative z-50 flex items-center gap-[1vw] px-[1.5vw] pt-[1vw]">
         <div className="flex items-center gap-2 mr-[0.5vw]">
           <div className="w-[2.4vw] h-[2.4vw] rounded-lg flex items-center justify-center font-black text-[1.2vw]" style={{ background: 'var(--violet)' }}>L</div>
           <div className="font-semibold text-[1.2vw]">LAI Placar</div>

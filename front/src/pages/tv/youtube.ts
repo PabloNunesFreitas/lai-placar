@@ -22,20 +22,21 @@ function loadApi() {
   return apiPromise
 }
 
-let player: any = null
+let playerPromise: Promise<any> | null = null
 let stopTimer: number | null = null
 
-export async function ensurePlayer(containerId: string) {
-  await loadApi()
-  if (player) return player
-  player = await new Promise((resolve) => {
-    const p = new window.YT.Player(containerId, {
-      width: 1, height: 1,
-      playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, origin: window.location.origin },
-      events: { onReady: () => resolve(p) },
-    })
-  })
-  return player
+/** Um único player por página: cacheia a PROMISE (chamadas concorrentes não criam dois players). */
+export function ensurePlayer(containerId: string) {
+  if (!playerPromise) {
+    playerPromise = loadApi().then(() => new Promise<any>((resolve) => {
+      const p = new window.YT.Player(containerId, {
+        width: 1, height: 1,
+        playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, origin: window.location.origin },
+        events: { onReady: () => { (window as any).__placarPlayer = p; resolve(p) } },
+      })
+    }))
+  }
+  return playerPromise
 }
 
 export async function playCelebration(containerId: string, videoId: string, startSec: number, seconds: number, volume = 80) {
@@ -49,7 +50,7 @@ export async function playCelebration(containerId: string, videoId: string, star
 
 export function stopCelebration() {
   if (stopTimer) window.clearTimeout(stopTimer)
-  try { player?.stopVideo() } catch { /* ok */ }
+  playerPromise?.then((p) => { try { p.stopVideo() } catch { /* ok */ } })
 }
 
 /** Desbloqueia o autoplay: toca/pausa mudo dentro do clique do usuário. */

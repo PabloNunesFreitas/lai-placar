@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Empresa. `externalId` = Company.id do Connect quando encaixar lá.
+model Company {
+  id         String     @id @default(cuid())
+  name       String
+  externalId String?    @unique
+  createdAt  DateTime   @default(now())
+  campaigns  Campaign[]
+  groups     Group[]
+  sellers    Seller[]
+}
+
+enum MetricKind {
+  VALUE  // soma de valores (R$)
+  COUNT  // contagem de eventos (vendas, agendamentos, ligações...)
+}
+
+enum EventSource {
+  MANUAL
+  WEBHOOK
+  CONNECT
+}
+
+/// Campanha = a métrica que a diretoria define + período (tempo limite) + metas.
+model Campaign {
+  id                 String         @id @default(cuid())
+  companyId          String
+  company            Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name               String
+  metricKind         MetricKind     @default(VALUE)
+  metricLabel        String         @default("Vendas")
+  unit               String         @default("R$")
+  goalTotal          Decimal?       @db.Decimal(14, 2)
+  startAt            DateTime
+  endAt              DateTime
+  celebrationSeconds Int            @default(90)
+  refreshSeconds     Int            @default(30)
+  webhookToken       String         @unique @default(cuid())
+  active             Boolean        @default(true)
+  createdAt          DateTime       @default(now())
+  goals              CampaignGoal[]
+  events             SaleEvent[]
+
+  @@index([companyId, active])
+}
+
+/// Grupo/equipe (aba maior da TV).
+model Group {
+  id         String         @id @default(cuid())
+  companyId  String
+  company    Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name       String
+  color      String         @default("#7c5cff")
+  externalId String?        // Brand.id / Squad do Connect
+  sellers    Seller[]
+  goals      CampaignGoal[]
+  createdAt  DateTime       @default(now())
+}
+
+/// Vendedor (aba menor da TV). `youtubeUrl` = música de celebração escolhida por ele.
+model Seller {
+  id              String         @id @default(cuid())
+  companyId       String
+  company         Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  groupId         String?
+  group           Group?         @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  name            String
+  avatarUrl       String?
+  youtubeUrl      String?
+  youtubeStartSec Int            @default(0)
+  externalId      String?        // User.id do Connect
+  active          Boolean        @default(true)
+  events          SaleEvent[]
+  goals           CampaignGoal[]
+  createdAt       DateTime       @default(now())
+
+  @@index([companyId, active])
+}
+
+/// Meta por campanha: de um grupo OU de um vendedor.
+model CampaignGoal {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  groupId    String?
+  group      Group?   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  sellerId   String?
+  seller     Seller?  @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  value      Decimal  @db.Decimal(14, 2)
+
+  @@unique([campaignId, groupId])
+  @@unique([campaignId, sellerId])
+}
+
+/// Um evento da métrica (uma venda, um agendamento...). Dispara o momento na TV.
+model SaleEvent {
+  id         String      @id @default(cuid())
+  campaignId String
+  campaign   Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sellerId   String
+  seller     Seller      @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  value      Decimal     @db.Decimal(14, 2)
+  label      String?
+  source     EventSource @default(MANUAL)
+  externalId String?     @unique // idempotência (dealId, etc.)
+  occurredAt DateTime    @default(now())
+  createdAt  DateTime    @default(now())
+
+  @@index([campaignId, occurredAt])
+}

@@ -1,0 +1,11 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: placar
+      POSTGRES_PASSWORD: placar
+      POSTGRES_DB: placar
+    ports: ["5439:5432"]
+    volumes: [placar_db:/var/lib/postgresql/data]
+volumes:
+  placar_db:

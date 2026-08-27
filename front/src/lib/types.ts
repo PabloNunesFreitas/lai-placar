@@ -14,6 +14,7 @@ export type Board = {
   campaign: {
     id: string; name: string; metricKind: MetricKind; metricLabel: string; unit: string
     startAt: string; endAt: string; celebrationSeconds: number; refreshSeconds: number
+    period: { kind: 'CUSTOM' | 'MONTHLY' | 'WEEKLY'; label: string; from: string; to: string; startDay: number }
     goalTotal: number | null; pct: number | null; msLeft: number; started: boolean; ended: boolean
   }
   totals: { total: number; today: number; todayEvents: number; todaySellers: number; top3: number; goalsHit: number }
@@ -30,7 +31,7 @@ export type SalePayload = {
 
 export type Campaign = {
   id: string; name: string; metricKind: MetricKind; metricLabel: string; unit: string; goalTotal: string | null
-  startAt: string; endAt: string; celebrationSeconds: number; refreshSeconds: number; webhookToken: string; active: boolean
+  startAt: string; endAt: string; periodKind: 'CUSTOM' | 'MONTHLY' | 'WEEKLY'; periodStartDay: number; celebrationSeconds: number; refreshSeconds: number; webhookToken: string; active: boolean
   goals: { id: string; groupId: string | null; sellerId: string | null; value: string }[]
 }
 export type Group = { id: string; name: string; color: string; externalId: string | null; _count?: { sellers: number } }

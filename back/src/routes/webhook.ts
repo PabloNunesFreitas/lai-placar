@@ -11,6 +11,8 @@ const Body = z.object({
   sellerName: z.string().optional(),
   value: z.coerce.number().nonnegative().default(1),
   label: z.string().max(200).optional(),
+  youtubeUrl: z.string().max(500).optional(),
+  youtubeStartSec: z.coerce.number().int().min(0).optional(),
   externalId: z.string().max(200).optional(),
   occurredAt: z.coerce.date().optional(),
 })
@@ -45,6 +47,8 @@ webhookRouter.post('/:token', async (req, res) => {
     sellerId: seller.id,
     value: b.value,
     label: b.label,
+    youtubeUrl: b.youtubeUrl,
+    youtubeStartSec: b.youtubeStartSec,
     externalId: b.externalId,
     occurredAt: b.occurredAt,
     source: 'WEBHOOK',

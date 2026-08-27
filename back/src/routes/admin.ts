@@ -25,6 +25,8 @@ const CampaignBody = z.object({
   goalTotal: z.coerce.number().nonnegative().nullable().optional(),
   startAt: z.coerce.date(),
   endAt: z.coerce.date(),
+  periodKind: z.enum(['CUSTOM', 'MONTHLY', 'WEEKLY']).default('CUSTOM'),
+  periodStartDay: z.coerce.number().int().min(0).max(28).default(1),
   celebrationSeconds: z.coerce.number().int().min(5).max(600).default(90),
   refreshSeconds: z.coerce.number().int().min(5).max(600).default(30),
   active: z.boolean().default(true),
@@ -97,7 +99,7 @@ adminRouter.delete('/groups/:id', async (req, res) => {
 const SellerBody = z.object({
   name: z.string().min(1).max(60),
   groupId: z.string().nullable().optional(),
-  avatarUrl: z.string().url().max(500).nullable().optional().or(z.literal('').transform(() => null)),
+  avatarUrl: z.string().max(500).refine((v) => /^(https?:\/\/|\/uploads\/)/.test(v), 'URL inválida').nullable().optional().or(z.literal('').transform(() => null)),
   youtubeUrl: z.string().max(500).nullable().optional().or(z.literal('').transform(() => null)),
   youtubeStartSec: z.coerce.number().int().min(0).default(0),
   externalId: z.string().max(100).nullable().optional(),
@@ -126,7 +128,7 @@ adminRouter.delete('/sellers/:id', async (req, res) => {
 
 // ---------- Lançar evento (venda) ----------
 adminRouter.post('/campaigns/:id/events', async (req, res) => {
-  const p = z.object({ sellerId: z.string(), value: z.coerce.number().nonnegative(), label: z.string().max(200).optional(), occurredAt: z.coerce.date().optional() }).safeParse(req.body)
+  const p = z.object({ sellerId: z.string(), value: z.coerce.number().nonnegative(), label: z.string().max(200).optional(), youtubeUrl: z.string().max(500).nullable().optional(), youtubeStartSec: z.coerce.number().int().min(0).nullable().optional(), occurredAt: z.coerce.date().optional() }).safeParse(req.body)
   if (!p.success) { res.status(400).json({ error: p.error.flatten() }); return }
   res.status(201).json(await registerEvent({ campaignId: req.params.id, source: 'MANUAL', ...p.data }))
 })

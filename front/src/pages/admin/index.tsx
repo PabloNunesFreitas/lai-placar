@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, getToken, setToken } from '@/lib/api'
+import { api, API_BASE, getToken, setToken } from '@/lib/api'
 import type { Campaign, Group, Seller } from '@/lib/types'
 import { parseYouTubeId } from '@/lib/format'
 
@@ -102,7 +102,7 @@ type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<void>
 const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16) }
 
 function CampaignTab({ campaign, groups, sellers, run, onCreated }: { campaign: Campaign | null; groups: Group[]; sellers: Seller[]; run: Run; onCreated: (id: string) => void }) {
-  const blank = { name: '', metricKind: 'VALUE', metricLabel: 'Vendas', unit: 'R$', goalTotal: '', startAt: toLocal(new Date().toISOString()), endAt: toLocal(new Date(Date.now() + 30 * 864e5).toISOString()), celebrationSeconds: 90, refreshSeconds: 30, active: true }
+  const blank = { name: '', metricKind: 'VALUE', metricLabel: 'Vendas', unit: 'R$', goalTotal: '', startAt: toLocal(new Date().toISOString()), endAt: toLocal(new Date(Date.now() + 365 * 864e5).toISOString()), periodKind: 'MONTHLY', periodStartDay: 1, celebrationSeconds: 90, refreshSeconds: 30, active: true }
   const [f, setF] = useState<Record<string, unknown>>(blank)
   const [editing, setEditing] = useState<string | null>(null)
   useEffect(() => {
@@ -133,9 +133,15 @@ function CampaignTab({ campaign, groups, sellers, run, onCreated }: { campaign: 
             <div><label className="f">Unidade</label><input className="inp" value={String(f.unit)} onChange={(e) => set('unit', e.target.value)} placeholder="R$ / un" /></div>
           </div>
           <div><label className="f">Meta geral (opcional)</label><input className="inp" type="number" value={String(f.goalTotal)} onChange={(e) => set('goalTotal', e.target.value)} /></div>
+          <div className="grid grid-cols-[1fr_1fr] gap-3">
+            <div><label className="f">Período do ranking</label><select className="inp" value={String(f.periodKind)} onChange={(e) => set('periodKind', e.target.value)}><option value="MONTHLY">Mensal (renova todo mês)</option><option value="WEEKLY">Semanal (renova toda semana)</option><option value="CUSTOM">Personalizado (de/até)</option></select></div>
+            {f.periodKind === 'MONTHLY' && <div><label className="f">Começa no dia</label><select className="inp" value={String(f.periodStartDay)} onChange={(e) => set('periodStartDay', Number(e.target.value))}>{Array.from({ length: 28 }, (_, i) => <option key={i + 1} value={i + 1}>dia {i + 1} até dia {i === 0 ? 'último' : i} do mês seguinte</option>)}</select></div>}
+            {f.periodKind === 'WEEKLY' && <div><label className="f">Começa na</label><select className="inp" value={String(f.periodStartDay)} onChange={(e) => set('periodStartDay', Number(e.target.value))}>{['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'].map((d, i) => <option key={i} value={i}>{d}</option>)}</select></div>}
+          </div>
+          <p className="text-xs text-white/45 -mt-1">{f.periodKind === 'CUSTOM' ? 'O ranking vale uma vez só, de Início até Tempo limite.' : 'O ranking zera e recomeça a cada período. Início/Tempo limite abaixo são o limite geral da campanha.'}</p>
           <div className="grid grid-cols-2 gap-3">
             <div><label className="f">Início</label><input className="inp" type="datetime-local" value={String(f.startAt)} onChange={(e) => set('startAt', e.target.value)} /></div>
-            <div><label className="f">Tempo limite (fim)</label><input className="inp" type="datetime-local" value={String(f.endAt)} onChange={(e) => set('endAt', e.target.value)} /></div>
+            <div><label className="f">{f.periodKind === 'CUSTOM' ? 'Tempo limite (fim)' : 'Fim da campanha (limite geral)'}</label><input className="inp" type="datetime-local" value={String(f.endAt)} onChange={(e) => set('endAt', e.target.value)} /></div>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div><label className="f">Música toca por (s)</label><input className="inp" type="number" value={String(f.celebrationSeconds)} onChange={(e) => set('celebrationSeconds', Number(e.target.value))} /></div>
@@ -203,6 +209,16 @@ function SellersTab({ sellers, groups, run }: { sellers: Seller[]; groups: Group
     else await api('/api/admin/sellers', { method: 'POST', body: JSON.stringify(body) })
   }).then(() => { setF(empty); setEditing(null) })
   const ytOk = !f.youtubeUrl || !!parseYouTubeId(String(f.youtubeUrl))
+  const [uploading, setUploading] = useState(false)
+  const uploadPhoto = async (file: File) => {
+    setUploading(true)
+    try {
+      const fd = new FormData(); fd.append('file', file)
+      const res = await fetch(`${API_BASE}/api/admin/upload`, { method: 'POST', headers: { 'x-admin-token': getToken() }, body: fd })
+      if (!res.ok) throw new Error((await res.json()).error ?? res.status)
+      set('avatarUrl', (await res.json()).url)
+    } catch (e) { alert(`Erro no upload: ${(e as Error).message}`) } finally { setUploading(false) }
+  }
   return (
     <div className="grid md:grid-cols-[1fr_1.2fr] gap-6">
       <div className="card">
@@ -210,7 +226,15 @@ function SellersTab({ sellers, groups, run }: { sellers: Seller[]; groups: Group
         <div className="grid gap-3">
           <div><label className="f">Nome</label><input className="inp" value={String(f.name)} onChange={(e) => set('name', e.target.value)} /></div>
           <div><label className="f">Grupo</label><select className="inp" value={String(f.groupId)} onChange={(e) => set('groupId', e.target.value)}><option value="">— sem grupo —</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
-          <div><label className="f">Foto (URL)</label><input className="inp" value={String(f.avatarUrl)} onChange={(e) => set('avatarUrl', e.target.value)} placeholder="https://…" /></div>
+          <div>
+            <label className="f">Foto de perfil</label>
+            <div className="flex items-center gap-3">
+              {f.avatarUrl ? <img src={String(f.avatarUrl)} alt="" className="w-14 h-14 rounded-full object-cover bg-white/10" /> : <div className="w-14 h-14 rounded-full bg-white/10" />}
+              <label className="btn-ghost">{uploading ? 'Enviando…' : 'Escolher foto'}<input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])} /></label>
+              {f.avatarUrl ? <button className="btn-danger" onClick={() => set('avatarUrl', '')}>remover</button> : null}
+            </div>
+            <input className="inp mt-2" value={String(f.avatarUrl)} onChange={(e) => set('avatarUrl', e.target.value)} placeholder="ou cole uma URL https://…" />
+          </div>
           <div><label className="f">🎵 Música de celebração (qualquer link do YouTube)</label><input className="inp" value={String(f.youtubeUrl)} onChange={(e) => set('youtubeUrl', e.target.value)} placeholder="https://www.youtube.com/watch?v=…" style={{ borderColor: ytOk ? undefined : '#ff7b7b' }} />{!ytOk && <p className="text-xs text-red-400 mt-1">Link do YouTube inválido</p>}</div>
           <div><label className="f">Começar a música em (segundos)</label><input className="inp" type="number" min={0} value={Number(f.youtubeStartSec)} onChange={(e) => set('youtubeStartSec', Number(e.target.value))} /></div>
           <div><label className="f">ID externo (User.id do Connect, opcional)</label><input className="inp" value={String(f.externalId)} onChange={(e) => set('externalId', e.target.value)} /></div>
@@ -222,6 +246,7 @@ function SellersTab({ sellers, groups, run }: { sellers: Seller[]; groups: Group
         {sellers.map((s) => (
           <div key={s.id} className="flex items-center gap-3 py-2 border-t border-white/5 text-sm">
             <span className="w-2.5 h-2.5 rounded-full" style={{ background: groups.find((g) => g.id === s.groupId)?.color ?? 'transparent' }} />
+            {s.avatarUrl ? <img src={s.avatarUrl} alt="" className="w-8 h-8 rounded-full object-cover bg-white/10" /> : <div className="w-8 h-8 rounded-full bg-white/10" />}
             <span className={`flex-1 ${s.active ? '' : 'line-through text-white/40'}`}>{s.name} <span className="text-white/40 text-xs">{groups.find((g) => g.id === s.groupId)?.name ?? 'sem grupo'}</span></span>
             <span className="text-xs">{s.youtubeUrl ? '🎵' : <span className="text-white/30">sem música</span>}</span>
             <button className="btn-ghost" onClick={() => { setEditing(s.id); setF({ name: s.name, groupId: s.groupId ?? '', avatarUrl: s.avatarUrl ?? '', youtubeUrl: s.youtubeUrl ?? '', youtubeStartSec: s.youtubeStartSec, externalId: s.externalId ?? '' }) }}>editar</button>
@@ -235,13 +260,16 @@ function SellersTab({ sellers, groups, run }: { sellers: Seller[]; groups: Group
 
 function LaunchTab({ campaign, sellers, run }: { campaign: Campaign; sellers: Seller[]; run: Run }) {
   const [sellerId, setSellerId] = useState(''); const [value, setValue] = useState(''); const [label, setLabel] = useState('')
+  const [yt, setYt] = useState(''); const [ytStart, setYtStart] = useState(0)
+  const pickSeller = (id: string) => { setSellerId(id); const s = sellers.find((x) => x.id === id); setYt(s?.youtubeUrl ?? ''); setYtStart(s?.youtubeStartSec ?? 0) }
+  const ytOk = !yt || !!parseYouTubeId(yt)
   const [events, setEvents] = useState<{ id: string; value: string; label: string | null; occurredAt: string; seller: { name: string } }[]>([])
   const load = useCallback(() => api<typeof events>(`/api/admin/campaigns/${campaign.id}/events`).then(setEvents), [campaign.id])
   useEffect(() => { load() }, [load])
   const isCount = campaign.metricKind === 'COUNT'
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    run(() => api(`/api/admin/campaigns/${campaign.id}/events`, { method: 'POST', body: JSON.stringify({ sellerId, value: isCount ? 1 : Number(value), label: label || undefined }) }), '🎉 Lançado! A TV vai tocar a música.').then(() => { setValue(''); setLabel(''); load() })
+    run(() => api(`/api/admin/campaigns/${campaign.id}/events`, { method: 'POST', body: JSON.stringify({ sellerId, value: isCount ? 1 : Number(value), label: label || undefined, youtubeUrl: yt || null, youtubeStartSec: ytStart }) }), '🎉 Lançado! A TV vai tocar a música.').then(() => { setValue(''); setLabel(''); load() })
   }
   return (
     <div className="grid md:grid-cols-2 gap-6">
@@ -249,10 +277,14 @@ function LaunchTab({ campaign, sellers, run }: { campaign: Campaign; sellers: Se
         <h2 className="font-semibold mb-1">Lançar {campaign.metricLabel.toLowerCase()}</h2>
         <p className="text-xs text-white/50 mb-4">Dispara o momento na TV na hora: card + música do vendedor por {campaign.celebrationSeconds}s.</p>
         <div className="grid gap-3">
-          <div><label className="f">Vendedor</label><select className="inp" required value={sellerId} onChange={(e) => setSellerId(e.target.value)}><option value="">Selecione…</option>{sellers.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}{s.youtubeUrl ? ' 🎵' : ''}</option>)}</select></div>
+          <div><label className="f">Vendedor</label><select className="inp" required value={sellerId} onChange={(e) => pickSeller(e.target.value)}><option value="">Selecione…</option>{sellers.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}{s.youtubeUrl ? ' 🎵' : ''}</option>)}</select></div>
           {!isCount && <div><label className="f">Valor ({campaign.unit})</label><input className="inp" type="number" step="0.01" min={0} required value={value} onChange={(e) => setValue(e.target.value)} /></div>}
           <div><label className="f">Descrição (opcional)</label><input className="inp" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Cliente / produto" /></div>
-          <button className="btn">🚀 Lançar</button>
+          <div className="grid grid-cols-[1fr_120px] gap-3">
+            <div><label className="f">🎵 Música desta venda (link do YouTube)</label><input className="inp" value={yt} onChange={(e) => setYt(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" style={{ borderColor: ytOk ? undefined : '#ff7b7b' }} /><p className="text-xs text-white/40 mt-1">{!ytOk ? <span className="text-red-400">Link inválido</span> : yt ? 'Vem da música do vendedor; pode trocar só pra esta venda.' : 'Sem música: só o card aparece.'}</p></div>
+            <div><label className="f">Começar em (s)</label><input className="inp" type="number" min={0} value={ytStart} onChange={(e) => setYtStart(Number(e.target.value))} /></div>
+          </div>
+          <button className="btn" disabled={!ytOk}>🚀 Lançar</button>
         </div>
       </form>
       <div className="card">

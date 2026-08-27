@@ -67,7 +67,7 @@ export default function TvPage() {
   const fullscreen = () => document.documentElement.requestFullscreen?.().catch(() => {})
 
   const c = board?.campaign
-  const msLeft = useMemo(() => (c ? Math.max(0, new Date(c.endAt).getTime() - now) : 0), [c, now])
+  const msLeft = useMemo(() => (c ? Math.max(0, new Date(c.period.to).getTime() - now) : 0), [c, now])
   const unit = c?.unit ?? 'R$'
   const kind = c?.metricKind ?? 'VALUE'
   const fv = (v: number) => fmtValue(v, unit, kind)
@@ -103,7 +103,7 @@ export default function TvPage() {
 
       <div className="relative z-10 text-center mt-[0.8vw]">
         <div className="text-[1.6vw] font-bold tracking-wide">🏆 {c.name.toUpperCase()} 🏆</div>
-        <div className="text-[0.85vw] text-white/55">{c.metricLabel} · {new Date(c.startAt).toLocaleDateString('pt-BR')} até {new Date(c.endAt).toLocaleDateString('pt-BR')}</div>
+        <div className="text-[0.85vw] text-white/55">{c.metricLabel} · {c.period.label}: {fmtDay(c.period.from)} a {fmtDay(c.period.to)}{c.period.kind !== 'CUSTOM' && ` · renova ${c.period.kind === 'MONTHLY' ? `todo dia ${c.period.startDay}` : 'toda semana'}`}</div>
       </div>
 
       {/* Corpo: aba maior = grupos, aba menor = vendedores */}
@@ -116,7 +116,11 @@ export default function TvPage() {
           </div>
         </section>
         <section className="panel p-[1.2vw] overflow-hidden flex flex-col">
-          <div className="flex items-center gap-2 text-[1.1vw] font-semibold mb-[0.8vw]"><Trophy size="1.1vw" className="text-[var(--gold)]" /> Ranking de Vendedores</div>
+          <div className="flex items-center gap-2 text-[1.1vw] font-semibold mb-[0.3vw]"><Trophy size="1.1vw" className="text-[var(--gold)]" /> Ranking de Vendedores</div>
+          <div className="flex items-center justify-between text-[0.75vw] text-white/55 mb-[0.7vw] px-1">
+            <span className="flex items-center gap-1"><Hourglass size="0.75vw" /> {c.period.label} · {fmtDay(c.period.from)} a {fmtDay(c.period.to)}</span>
+            <span className="font-semibold num" style={{ color: msLeft < 864e5 ? 'var(--orange)' : '#ffd166' }}>faltam {fmtCountdown(msLeft)}</span>
+          </div>
           <div className="flex flex-col gap-[0.5vw] overflow-auto">
             {board.sellers.map((s) => <SellerRowView key={s.id} s={s} fv={fv} groupColor={board.groups.find((g) => g.id === s.groupId)?.color} />)}
           </div>
@@ -129,6 +133,8 @@ export default function TvPage() {
     </div>
   )
 }
+
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 
 function Center({ children }: { children: React.ReactNode }) {
   return <div className="tv-bg h-full flex items-center justify-center text-[1.5vw] text-white/70">{children}</div>
@@ -168,8 +174,8 @@ function GroupCard({ g, fv }: { g: GroupRow; fv: (v: number) => string }) {
         <span className="ml-auto text-[0.8vw] text-white/50 flex items-center gap-1"><Users size="0.8vw" /> {g.members}</span>
       </div>
       <div className="grid grid-cols-3 gap-2 mt-[0.6vw] text-center">
-        <div><div className="text-[0.65vw] uppercase text-white/50">Total</div><div className="text-[1.2vw] font-bold num" style={{ color: 'var(--violet)' }}>{fv(g.total)}</div></div>
-        <div><div className="text-[0.65vw] uppercase text-white/50">Hoje</div><div className="text-[1.2vw] font-bold num" style={{ color: 'var(--gold)' }}>{fv(g.today)}</div></div>
+        <div><div className="text-[0.65vw] uppercase text-white/50">Total</div><div className="text-[1.05vw] font-bold num whitespace-nowrap" style={{ color: 'var(--violet)' }}>{fv(g.total)}</div></div>
+        <div><div className="text-[0.65vw] uppercase text-white/50">Hoje</div><div className="text-[1.05vw] font-bold num whitespace-nowrap" style={{ color: 'var(--gold)' }}>{fv(g.today)}</div></div>
         <div><div className="text-[0.65vw] uppercase text-white/50">Meta</div><div className="text-[1.2vw] font-bold num" style={{ color: g.goalHit ? 'var(--green)' : '#2fd3ff' }}>{g.goal != null ? `${g.pct}%` : '—'}</div>{g.goal != null && <div className="text-[0.65vw] text-white/40 num">de {fv(g.goal)}</div>}</div>
       </div>
       <div className="mt-[0.6vw]"><Bar pct={g.pct} color={g.color} /></div>

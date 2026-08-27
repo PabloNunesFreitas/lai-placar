@@ -6,5 +6,5 @@ import path from 'path'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
-  server: { proxy: { '/api': 'http://localhost:4100', '/socket.io': { target: 'http://localhost:4100', ws: true } } },
+  server: { proxy: { '/api': 'http://localhost:4100', '/uploads': 'http://localhost:4100', '/socket.io': { target: 'http://localhost:4100', ws: true } } },
 })

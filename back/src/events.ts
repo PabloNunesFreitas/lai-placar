@@ -7,6 +7,8 @@ type Input = {
   sellerId: string
   value: number
   label?: string
+  youtubeUrl?: string | null
+  youtubeStartSec?: number | null
   externalId?: string
   occurredAt?: Date
   source: 'MANUAL' | 'WEBHOOK' | 'CONNECT'
@@ -24,6 +26,8 @@ export async function registerEvent(input: Input) {
       sellerId: input.sellerId,
       value: input.value,
       label: input.label,
+      youtubeUrl: input.youtubeUrl || null,
+      youtubeStartSec: input.youtubeStartSec ?? null,
       externalId: input.externalId,
       occurredAt: input.occurredAt ?? new Date(),
       source: input.source,

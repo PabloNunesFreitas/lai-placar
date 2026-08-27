@@ -22,6 +22,12 @@ enum MetricKind {
   COUNT  // contagem de eventos (vendas, agendamentos, ligações...)
 }
 
+enum PeriodKind {
+  CUSTOM   // de startAt a endAt
+  MONTHLY  // renova todo mês a partir do dia periodStartDay
+  WEEKLY   // renova toda semana a partir do dia periodStartDay (0=dom … 6=sáb)
+}
+
 enum EventSource {
   MANUAL
   WEBHOOK
@@ -40,6 +46,8 @@ model Campaign {
   goalTotal          Decimal?       @db.Decimal(14, 2)
   startAt            DateTime
   endAt              DateTime
+  periodKind         PeriodKind     @default(CUSTOM)
+  periodStartDay     Int            @default(1)
   celebrationSeconds Int            @default(90)
   refreshSeconds     Int            @default(30)
   webhookToken       String         @unique @default(cuid())
@@ -108,6 +116,8 @@ model SaleEvent {
   seller     Seller      @relation(fields: [sellerId], references: [id], onDelete: Cascade)
   value      Decimal     @db.Decimal(14, 2)
   label      String?
+  youtubeUrl String?     // música desta venda (sobrepõe a do vendedor)
+  youtubeStartSec Int?
   source     EventSource @default(MANUAL)
   externalId String?     @unique // idempotência (dealId, etc.)
   occurredAt DateTime    @default(now())
